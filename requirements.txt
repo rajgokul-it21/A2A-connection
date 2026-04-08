@@ -1,0 +1,21 @@
+# Core AI Frameworks
+langchain>=0.3.0
+langgraph>=0.2.0
+langchain-google-genai>=2.0.0
+crewai>=1.14.0
+crewai-tools>=1.14.0
+
+# Data & Validation
+pydantic>=2.5.0
+jsonschema>=4.20.0
+
+# API & Environment
+requests>=2.31.0
+python-dotenv>=1.0.0
+
+# UI
+streamlit>=1.39.0
+plotly>=5.18.0
+
+# Utilities
+pytz>=2024.1
