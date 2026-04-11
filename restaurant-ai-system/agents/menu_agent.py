@@ -339,21 +339,30 @@ def agent_card():
         "llm": "Google Gemini Flash Lite",
         "url": "http://localhost:9001/",
         "version": "1.0.0",
+        "capabilities": [
+            "menu_search",
+            "item_lookup", 
+            "dietary_filter",
+            "menu_recommendations"
+        ],
         "skills": [
             {
                 "id": "intelligent_search",
                 "name": "Intelligent Menu Search",
-                "description": "Uses Gemini LLM to understand natural language queries"
+                "description": "Uses Gemini LLM to understand natural language queries",
+                "capability": "menu_search"
             },
             {
                 "id": "smart_recommendations",
                 "name": "Smart Recommendations",
-                "description": "AI-generated recommendations based on user preferences"
+                "description": "AI-generated recommendations based on user preferences",
+                "capability": "menu_recommendations"
             },
             {
                 "id": "dietary_filtering",
                 "name": "Dietary Filtering",
-                "description": "Filters menu by dietary requirements (vegan, vegetarian)"
+                "description": "Filters menu by dietary requirements (vegan, vegetarian)",
+                "capability": "dietary_filter"
             }
         ],
         "protocolVersion": "0.3.0"

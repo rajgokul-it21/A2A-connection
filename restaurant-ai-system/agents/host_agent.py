@@ -70,6 +70,39 @@ class HostAgent:
         
         print("="*70 + "\n")
     
+    def find_agents_by_capability(self, capability: str) -> list:
+        """
+        TRUE A2A: Find all agents that have a specific capability
+        This enables dynamic agent discovery based on what they CAN DO
+        """
+        matching_agents = []
+        
+        for agent_type, agent_info in self.agents.items():
+            card = agent_info.get('card', {})
+            capabilities = card.get('capabilities', [])
+            
+            if capability in capabilities:
+                matching_agents.append({
+                    'type': agent_type,
+                    'url': agent_info['url'],
+                    'card': card,
+                    'name': card.get('name', 'Unknown'),
+                    'framework': card.get('framework', 'Unknown')
+                })
+        
+        return matching_agents
+    
+    def get_agent_by_type(self, agent_type: str) -> dict:
+        """Get agent info by type (fallback for when capability search fails)"""
+        if agent_type in self.agents:
+            return {
+                'type': agent_type,
+                'url': self.agents[agent_type]['url'],
+                'card': self.agents[agent_type].get('card', {}),
+                'name': self.agents[agent_type].get('card', {}).get('name', 'Unknown')
+            }
+        return None
+    
     def detect_intent_and_route(self, user_query: str) -> dict:
         """
         Use Gemini to understand user intent and decide routing
@@ -223,12 +256,26 @@ Examples:
             return self._route_show_menu(original_query)
     
     def _route_show_menu(self, query: str) -> dict:
-        """Route to Menu Agent only"""
-        print(f"[Host Agent] → Calling Menu Agent (LangGraph)")
+        """Route to Menu Agent using capability-based discovery"""
+        print(f"[Host Agent] → Finding agent with 'menu_search' capability")
+        
+        # TRUE A2A: Find agent by capability
+        agents = self.find_agents_by_capability("menu_search")
+        
+        if not agents:
+            return {
+                "success": False,
+                "error": "No agent found with menu_search capability",
+                "intent": "show_menu"
+            }
+        
+        # Use first available agent
+        menu_agent = agents[0]
+        print(f"[Host Agent] → Found: {menu_agent['name']} ({menu_agent['framework']}) at {menu_agent['url']}")
         
         try:
             response = requests.post(
-                f"{self.agents['menu']['url']}/execute",
+                f"{menu_agent['url']}/execute",
                 json={"message": query},
                 timeout=10
             )
@@ -238,8 +285,9 @@ Examples:
                 "success": True,
                 "intent": "show_menu",
                 "result": result.get("result", {}),
-                "agents_called": ["Menu Agent (LangGraph)"],
-                "framework_used": "LangGraph"
+                "agents_called": [f"{menu_agent['name']} ({menu_agent['framework']})"],
+                "framework_used": menu_agent['framework'],
+                "routing_method": "capability-based"
             }
         except Exception as e:
             return {
@@ -249,13 +297,33 @@ Examples:
             }
     
     def _route_check_stock(self, query: str) -> dict:
-        """Route to Menu Agent + Inventory Agent"""
-        print(f"[Host Agent] → Calling Menu Agent + Inventory Agent")
+        """Route using capability-based discovery for menu + stock check"""
+        print(f"[Host Agent] → Finding agents with 'menu_search' and 'stock_check' capabilities")
+        
+        # TRUE A2A: Find agents by capabilities
+        menu_agents = self.find_agents_by_capability("menu_search")
+        stock_agents = self.find_agents_by_capability("stock_check")
+        
+        if not menu_agents or not stock_agents:
+            missing = []
+            if not menu_agents: missing.append("menu_search")
+            if not stock_agents: missing.append("stock_check")
+            return {
+                "success": False,
+                "error": f"No agents found with capabilities: {', '.join(missing)}",
+                "intent": "check_stock"
+            }
+        
+        menu_agent = menu_agents[0]
+        stock_agent = stock_agents[0]
+        
+        print(f"[Host Agent] → Found Menu: {menu_agent['name']} ({menu_agent['framework']})")
+        print(f"[Host Agent] → Found Stock: {stock_agent['name']} ({stock_agent['framework']})")
         
         try:
             # Step 1: Get items from Menu Agent
             menu_response = requests.post(
-                f"{self.agents['menu']['url']}/execute",
+                f"{menu_agent['url']}/execute",
                 json={"message": query},
                 timeout=10
             )
@@ -279,12 +347,13 @@ Examples:
                 # If no items found, return menu result with AI's helpful message
                 if not items:
                     return {
-                        "success": True,  # Still success - AI explained the issue
+                        "success": True,
                         "intent": "check_stock",
                         "menu_results": menu_result,
                         "no_items_found": True,
-                        "agents_called": ["Menu Agent (LangGraph)"],
-                        "frameworks_used": ["LangGraph"]
+                        "agents_called": [f"{menu_agent['name']} ({menu_agent['framework']})"],
+                        "frameworks_used": [menu_agent['framework']],
+                        "routing_method": "capability-based"
                     }
                 
                 # Step 2: Extract quantities from query using LLM
@@ -294,13 +363,12 @@ Examples:
                 items_to_check = {}
                 for item in items[:3]:  # Limit to 3 items
                     item_id = item["id"]
-                    # Use extracted quantity or default to 1
                     items_to_check[item_id] = quantities.get(item_id, 1)
                 
                 print(f"[Host Agent] Stock check for: {items_to_check}")
                 
                 inventory_resp = requests.post(
-                    f"{self.agents['inventory']['url']}/execute",
+                    f"{stock_agent['url']}/execute",
                     json={"items": items_to_check},
                     timeout=10
                 )
@@ -322,10 +390,11 @@ Examples:
                     "menu_results": menu_result,
                     "inventory_results": inventory_result,
                     "agents_called": [
-                        "Menu Agent (LangGraph)",
-                        "Inventory Agent (CrewAI)"
+                        f"{menu_agent['name']} ({menu_agent['framework']})",
+                        f"{stock_agent['name']} ({stock_agent['framework']})"
                     ],
-                    "frameworks_used": ["LangGraph", "CrewAI"]
+                    "frameworks_used": [menu_agent['framework'], stock_agent['framework']],
+                    "routing_method": "capability-based"
                 }
             else:
                 # Menu agent responded but wrong format
@@ -334,8 +403,9 @@ Examples:
                     "intent": "check_stock",
                     "menu_results": menu_result,
                     "no_items_found": True,
-                    "agents_called": ["Menu Agent (LangGraph)"],
-                    "frameworks_used": ["LangGraph"]
+                    "agents_called": [f"{menu_agent['name']} ({menu_agent['framework']})"],
+                    "frameworks_used": [menu_agent['framework']],
+                    "routing_method": "capability-based"
                 }
                 
         except Exception as e:
@@ -348,13 +418,33 @@ Examples:
             }
     
     def _route_calculate_price(self, query: str) -> dict:
-        """Route to Menu Agent + Pricing Agent"""
-        print(f"[Host Agent] → Calling Menu Agent + Pricing Agent")
+        """Route using capability-based discovery for menu + pricing"""
+        print(f"[Host Agent] → Finding agents with 'menu_search' and 'price_calculation' capabilities")
+        
+        # TRUE A2A: Find agents by capabilities
+        menu_agents = self.find_agents_by_capability("menu_search")
+        pricing_agents = self.find_agents_by_capability("price_calculation")
+        
+        if not menu_agents or not pricing_agents:
+            missing = []
+            if not menu_agents: missing.append("menu_search")
+            if not pricing_agents: missing.append("price_calculation")
+            return {
+                "success": False,
+                "error": f"No agents found with capabilities: {', '.join(missing)}",
+                "intent": "calculate_price"
+            }
+        
+        menu_agent = menu_agents[0]
+        pricing_agent = pricing_agents[0]
+        
+        print(f"[Host Agent] → Found Menu: {menu_agent['name']} ({menu_agent['framework']})")
+        print(f"[Host Agent] → Found Pricing: {pricing_agent['name']} ({pricing_agent['framework']})")
         
         try:
             # Step 1: Get items from Menu Agent
             menu_response = requests.post(
-                f"{self.agents['menu']['url']}/execute",
+                f"{menu_agent['url']}/execute",
                 json={"message": query},
                 timeout=10
             ).json()
@@ -389,7 +479,7 @@ Examples:
                 
                 # Step 2: Calculate pricing
                 pricing_response = requests.post(
-                    f"{self.agents['pricing']['url']}/execute",
+                    f"{pricing_agent['url']}/execute",
                     json={"items": pricing_items},
                     timeout=10
                 ).json()
@@ -400,10 +490,11 @@ Examples:
                     "menu_results": menu_result,
                     "pricing_results": pricing_response.get("result", {}),
                     "agents_called": [
-                        "Menu Agent (LangGraph)",
-                        "Pricing Agent (LangChain)"
+                        f"{menu_agent['name']} ({menu_agent['framework']})",
+                        f"{pricing_agent['name']} ({pricing_agent['framework']})"
                     ],
-                    "frameworks_used": ["LangGraph", "LangChain"]
+                    "frameworks_used": [menu_agent['framework'], pricing_agent['framework']],
+                    "routing_method": "capability-based"
                 }
             else:
                 return {

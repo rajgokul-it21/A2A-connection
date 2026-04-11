@@ -296,7 +296,18 @@ if send_button and query:
                         if pricing_result.get('savings', 0) > 0:
                             st.success(f"💵 You saved ${pricing_result['savings']:.2f}!")
                 else:
-                    st.error(f"❌ {pricing_result.get('message', 'Pricing validation failed')}")
+                    # Minimum order not met - show helpful message
+                    st.warning(f"⚠️ {pricing_result.get('message', 'Pricing validation failed')}")
+                    
+                    # Show what they need to add
+                    if pricing_result.get('reason') == 'minimum_not_met':
+                        shortfall = pricing_result.get('shortfall', 0)
+                        st.info(f"💡 **Tip**: Add ${shortfall:.2f} more to your order to meet our minimum. Try adding a side or drink!")
+                        
+                        # Show current total
+                        current = pricing_result.get('current_total', 0)
+                        minimum = pricing_result.get('minimum_required', 0)
+                        st.markdown(f"**Current total**: ${current:.2f} / ${minimum:.2f} minimum")
             
             elif intent == "check_hours":
                 if result.get("is_open"):

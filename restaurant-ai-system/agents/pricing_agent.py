@@ -200,21 +200,29 @@ def agent_card():
         "llm": "Google Gemini Flash Lite",
         "url": "http://localhost:9003/",
         "version": "1.0.0",
+        "capabilities": [
+            "price_calculation",
+            "discount_application",
+            "order_validation"
+        ],
         "skills": [
             {
                 "id": "smart_pricing",
                 "name": "Smart Price Calculation",
-                "description": "Calculates totals with intelligent discount application"
+                "description": "Calculates totals with intelligent discount application",
+                "capability": "price_calculation"
             },
             {
                 "id": "conversational_explanation",
                 "name": "Conversational Explanation",
-                "description": "AI-generated natural language pricing explanations"
+                "description": "AI-generated natural language pricing explanations",
+                "capability": "price_calculation"
             },
             {
                 "id": "discount_intelligence",
                 "name": "Discount Intelligence",
-                "description": "Automatically applies best available discounts"
+                "description": "Automatically applies best available discounts",
+                "capability": "discount_application"
             }
         ],
         "protocolVersion": "0.3.0"

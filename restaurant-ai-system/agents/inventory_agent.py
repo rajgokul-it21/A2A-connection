@@ -223,6 +223,11 @@ def agent_card():
         "llm": "Google Gemini Flash Lite",
         "url": "http://localhost:9002/",
         "version": "1.0.0",
+        "capabilities": [
+            "stock_check",
+            "availability_verification",
+            "alternative_suggestions"
+        ],
         "agents": [
             "Stock Checker Agent",
             "Alternative Suggester Agent"
@@ -231,17 +236,20 @@ def agent_card():
             {
                 "id": "stock_checking",
                 "name": "Intelligent Stock Checking",
-                "description": "AI-powered stock analysis with warnings"
+                "description": "AI-powered stock analysis with warnings",
+                "capability": "stock_check"
             },
             {
                 "id": "alternative_suggestions",
                 "name": "Alternative Suggestions",
-                "description": "Smart alternatives when items are unavailable"
+                "description": "Smart alternatives when items are unavailable",
+                "capability": "alternative_suggestions"
             },
             {
                 "id": "multi_agent_collaboration",
                 "name": "Multi-Agent Collaboration",
-                "description": "Two AI agents collaborate to provide comprehensive answers"
+                "description": "Two AI agents collaborate to provide comprehensive answers",
+                "capability": "availability_verification"
             }
         ],
         "protocolVersion": "0.3.0"

@@ -1,41 +1,54 @@
 # 🍽️ Restaurant Ordering System
 
-An AI-powered restaurant assistant demonstrating intelligent agent collaboration with conversational natural language processing.
+An AI-powered restaurant assistant demonstrating **TRUE Agent-to-Agent (A2A)** communication with **capability-based routing** across multiple AI frameworks.
 
 ---
 
-## 🎯 **Features**
+## 🎯 **Key Highlights**
 
-- **Natural Language Understanding**: Ask questions in plain English
-- **Smart Menu Search**: Find items by name, category, or dietary preferences
-- **Real-time Stock Checking**: Verify availability before ordering
-- **Intelligent Pricing**: Get instant price calculations with discounts
-- **Multi-Agent Collaboration**: Different specialists handle different tasks
+### **TRUE A2A Routing**
+- **Capability-Based Discovery**: Agents are found by what they **can do**, not hardcoded URLs
+- **Agent Cards Protocol**: Self-describing agents via `.well-known/agent-card.json`
+- **Dynamic Routing**: Host Agent queries agent capabilities at runtime
+- **Verifiable**: All responses include `routing_method: "capability-based"`
+
+📖 **[Read detailed explanation: CAPABILITY_ROUTING.md](./CAPABILITY_ROUTING.md)**
+
+### **Core Features**
+
+- **Natural Language Understanding**: Ask questions in plain English (powered by Google Gemini)
+- **Smart Menu Search**: Find items by name, category, or dietary preferences (LangGraph)
+- **Real-time Stock Checking**: Verify availability with AI recommendations (CrewAI)
+- **Intelligent Pricing**: Calculate totals with automatic discounts (LangChain)
+- **Multi-Framework**: LangGraph, CrewAI, and LangChain working together
 
 ### **Supported Queries**
 
 ```
-📋 "Show me the vegan menu"
-📦 "Do you have 10 pizzas in stock?"
-💰 "How much for 3 burgers and 2 cokes?"
-⏰ "Are you open right now?"
+📋 "Show me the vegan menu"          → Routes to Menu Agent (capability: menu_search)
+📦 "Do you have 10 pizzas in stock?" → Routes to Menu + Inventory (capabilities: menu_search, stock_check)
+💰 "How much for 3 burgers?"         → Routes to Menu + Pricing (capabilities: menu_search, price_calculation)
 ```
 
 ---
 
 ## 🏗️ **Architecture**
 
-The system uses a host-agent pattern where a central coordinator routes requests to specialist agents:
+The system implements TRUE A2A with dynamic capability-based routing:
 
 ```
 USER QUERY
     ↓
-HOST AGENT (Intent Detection & Routing)
+HOST AGENT (LLM Intent Detection + Capability Lookup)
     ↓
-    ├→ MENU AGENT (Search & Recommendations)
-    ├→ INVENTORY AGENT (Stock Verification)
-    └→ PRICING AGENT (Calculate Totals)
+    ├→ Finds agent with "menu_search" capability → MENU AGENT (LangGraph)
+    ├→ Finds agent with "stock_check" capability → INVENTORY AGENT (CrewAI)
+    └→ Finds agent with "price_calculation" capability → PRICING AGENT (LangChain)
 ```
+
+**Why This is TRUE A2A:**
+- ❌ NOT hardcoded: `requests.post("http://localhost:9001/execute")`
+- ✅ Dynamic lookup: `find_agents_by_capability("menu_search")`
 
 **Technical Stack:**
 - **AI Models**: Google Gemini (Flash Lite)
