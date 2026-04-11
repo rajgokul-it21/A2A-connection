@@ -1,0 +1,42 @@
+{
+  "pizza": {
+    "stock": 15,
+    "reserved": 0,
+    "low_stock_threshold": 5
+  },
+  "pepperoni_pizza": {
+    "stock": 12,
+    "reserved": 0,
+    "low_stock_threshold": 5
+  },
+  "burger": {
+    "stock": 20,
+    "reserved": 0,
+    "low_stock_threshold": 5
+  },
+  "veggie_burger": {
+    "stock": 10,
+    "reserved": 0,
+    "low_stock_threshold": 5
+  },
+  "coke": {
+    "stock": 50,
+    "reserved": 0,
+    "low_stock_threshold": 10
+  },
+  "juice": {
+    "stock": 30,
+    "reserved": 0,
+    "low_stock_threshold": 10
+  },
+  "fries": {
+    "stock": 30,
+    "reserved": 0,
+    "low_stock_threshold": 10
+  },
+  "onion_rings": {
+    "stock": 25,
+    "reserved": 0,
+    "low_stock_threshold": 10
+  }
+}
