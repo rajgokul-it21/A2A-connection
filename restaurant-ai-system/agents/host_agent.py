@@ -127,6 +127,11 @@ Examples:
             
             # Parse JSON from response
             content = response.content
+            
+            # Handle LangChain's new response format (list of dicts)
+            if isinstance(content, list):
+                content = content[0]['text']
+            
             if "```json" in content:
                 content = content.split("```json")[1].split("```")[0]
             elif "```" in content:
@@ -253,28 +258,69 @@ Examples:
                 f"{self.agents['menu']['url']}/execute",
                 json={"message": query},
                 timeout=10
-            ).json()
+            )
             
-            menu_result = menu_response.get("result", {})
+            menu_data = menu_response.json()
+            print(f"[Host Agent] Menu response type: {type(menu_data)}, content: {menu_data}")
             
-            if menu_result.get("type") == "menu_results" and menu_result.get("items"):
-                items = menu_result["items"]
+            # Extract result with defensive type checking
+            if not isinstance(menu_data, dict):
+                return {"success": False, "error": f"Menu agent returned invalid format: {type(menu_data)}", "intent": "check_stock"}
+            
+            menu_result = menu_data.get("result", {})
+            
+            # Ensure menu_result is also a dict
+            if not isinstance(menu_result, dict):
+                return {"success": False, "error": f"Menu result is not a dict: {type(menu_result)}", "intent": "check_stock"}
+            
+            if menu_result.get("type") == "menu_results":
+                items = menu_result.get("items", [])
                 
-                # Step 2: Check stock with Inventory Agent
-                # Extract quantities (simple: assume 1 of each)
-                items_to_check = {item["id"]: 1 for item in items[:3]}  # Limit to 3 items
+                # If no items found, return menu result with AI's helpful message
+                if not items:
+                    return {
+                        "success": True,  # Still success - AI explained the issue
+                        "intent": "check_stock",
+                        "menu_results": menu_result,
+                        "no_items_found": True,
+                        "agents_called": ["Menu Agent (LangGraph)"],
+                        "frameworks_used": ["LangGraph"]
+                    }
                 
-                inventory_response = requests.post(
+                # Step 2: Extract quantities from query using LLM
+                quantities = self._extract_quantities(query, items)
+                
+                # Build items to check with actual quantities
+                items_to_check = {}
+                for item in items[:3]:  # Limit to 3 items
+                    item_id = item["id"]
+                    # Use extracted quantity or default to 1
+                    items_to_check[item_id] = quantities.get(item_id, 1)
+                
+                print(f"[Host Agent] Stock check for: {items_to_check}")
+                
+                inventory_resp = requests.post(
                     f"{self.agents['inventory']['url']}/execute",
                     json={"items": items_to_check},
                     timeout=10
-                ).json()
+                )
+                
+                inventory_data = inventory_resp.json()
+                print(f"[Host Agent] Inventory response type: {type(inventory_data)}, content: {inventory_data}")
+                
+                if not isinstance(inventory_data, dict):
+                    return {"success": False, "error": f"Inventory agent returned invalid format: {type(inventory_data)}", "intent": "check_stock"}
+                
+                inventory_result = inventory_data.get("result", {})
+                
+                if not isinstance(inventory_result, dict):
+                    return {"success": False, "error": f"Inventory result is not a dict: {type(inventory_result)}", "intent": "check_stock"}
                 
                 return {
                     "success": True,
                     "intent": "check_stock",
                     "menu_results": menu_result,
-                    "inventory_results": inventory_response.get("result", {}),
+                    "inventory_results": inventory_result,
                     "agents_called": [
                         "Menu Agent (LangGraph)",
                         "Inventory Agent (CrewAI)"
@@ -282,13 +328,19 @@ Examples:
                     "frameworks_used": ["LangGraph", "CrewAI"]
                 }
             else:
+                # Menu agent responded but wrong format
                 return {
-                    "success": False,
-                    "error": "Could not find items in menu",
-                    "menu_results": menu_result
+                    "success": True,
+                    "intent": "check_stock",
+                    "menu_results": menu_result,
+                    "no_items_found": True,
+                    "agents_called": ["Menu Agent (LangGraph)"],
+                    "frameworks_used": ["LangGraph"]
                 }
                 
         except Exception as e:
+            import traceback
+            print(f"[Host Agent] Exception details: {traceback.format_exc()}")
             return {
                 "success": False,
                 "error": f"Stock check error: {str(e)}",
@@ -312,19 +364,30 @@ Examples:
             if menu_result.get("type") == "menu_results" and menu_result.get("items"):
                 items = menu_result["items"]
                 
-                # Extract quantities from query using regex
+                # Extract quantities from query using LLM
                 quantities = self._extract_quantities(query, items)
                 
-                # Step 2: Calculate pricing
-                pricing_items = {
-                    item["id"]: {
-                        "quantity": quantities.get(item["id"], 1),
-                        "price": item["price"],
-                        "name": item["name"]
-                    }
-                    for item in items[:3]  # Limit to first 3 items
-                }
+                # IMPORTANT: Only include items that were extracted by the LLM
+                # This prevents adding extra items like "veggie burger" when user only wants "burger"
+                pricing_items = {}
+                for item in items:
+                    if item["id"] in quantities:
+                        pricing_items[item["id"]] = {
+                            "quantity": quantities[item["id"]],
+                            "price": item["price"],
+                            "name": item["name"]
+                        }
                 
+                if not pricing_items:
+                    return {
+                        "success": False,
+                        "error": "Could not determine which items to price",
+                        "intent": "calculate_price"
+                    }
+                
+                print(f"[Host Agent] Pricing items: {pricing_items}")
+                
+                # Step 2: Calculate pricing
                 pricing_response = requests.post(
                     f"{self.agents['pricing']['url']}/execute",
                     json={"items": pricing_items},
@@ -357,7 +420,61 @@ Examples:
             }
     
     def _extract_quantities(self, query: str, items: list) -> dict:
-        """Extract quantities from natural language query"""
+        """Extract quantities from natural language query using LLM"""
+        
+        # Build item list for LLM
+        items_list = "\n".join([
+            f"- {item['id']}: {item['name']}"
+            for item in items
+        ])
+        
+        prompt = f"""Parse this restaurant order query and extract quantities for each item.
+
+Query: "{query}"
+
+Available items:
+{items_list}
+
+Return ONLY valid JSON mapping item IDs to quantities:
+{{
+    "item_id": quantity
+}}
+
+Rules:
+- If a number is mentioned for an item, use that quantity
+- If multiple similar items exist (e.g., "burger" matches both "burger" and "veggie_burger"), 
+  only include the ONE that best matches the query
+- If no quantity specified, use 1
+- Only include items that are clearly requested
+
+Examples:
+- "3 burger and 2 coke" → {{"burger": 3, "coke": 2}}
+- "how much for pizza" → {{"pizza": 1}}"""
+
+        try:
+            response = self.llm.invoke([HumanMessage(content=prompt)])
+            
+            # Handle LangChain's new response format (list of dicts)
+            content = response.content
+            if isinstance(content, list):
+                content = content[0]['text']
+            
+            # Parse JSON
+            if "```json" in content:
+                content = content.split("```json")[1].split("```")[0]
+            elif "```" in content:
+                content = content.split("```")[1].split("```")[0]
+            
+            quantities = json.loads(content.strip())
+            print(f"[Host Agent] LLM extracted quantities: {quantities}")
+            return quantities
+            
+        except Exception as e:
+            print(f"[Host Agent] Quantity extraction error: {e}, falling back to regex")
+            return self._extract_quantities_regex(query, items)
+    
+    def _extract_quantities_regex(self, query: str, items: list) -> dict:
+        """Fallback regex-based quantity extraction"""
         quantities = {}
         
         # Look for patterns like "2 pizzas" or "pizza x2"

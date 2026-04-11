@@ -161,7 +161,13 @@ If discounts applied, congratulate them on savings!
 Keep it warm and conversational."""
         
         response = self.llm.invoke([HumanMessage(content=prompt)])
-        return response.content
+        
+        # Handle LangChain's new response format (list of dicts)
+        content = response.content
+        if isinstance(content, list):
+            content = content[0]['text']
+        
+        return content
     
     def _fallback_explanation(self, item_details, subtotal, discount, tax, total) -> str:
         """Fallback explanation if LLM fails"""

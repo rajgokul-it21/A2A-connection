@@ -78,9 +78,15 @@ Extract the following information and return ONLY valid JSON:
     "category": "main|drink|side|all"
 }}
 
+IMPORTANT: Extract item names WITHOUT quantities. For example:
+- "60 burger" → extract just ["burger"]
+- "3 pizzas" → extract just ["pizza"]
+- "2 cokes and 1 fries" → extract ["coke", "fries"]
+
 Examples:
 - "Show me the menu" → {{"intent_type": "show_all", "category": "all"}}
 - "Do you have pizza?" → {{"intent_type": "search_specific", "item_keywords": ["pizza"]}}
+- "is 60 burger available?" → {{"intent_type": "search_specific", "item_keywords": ["burger"]}}
 - "Show vegan options" → {{"intent_type": "dietary_filter", "dietary_requirements": ["vegan"]}}
 """
         
@@ -89,6 +95,11 @@ Examples:
             
             # Parse JSON from response
             content = response.content
+            
+            # Handle LangChain's new response format (list of dicts)
+            if isinstance(content, list):
+                content = content[0]['text']
+            
             if "```json" in content:
                 content = content.split("```json")[1].split("```")[0]
             elif "```" in content:
@@ -98,8 +109,11 @@ Examples:
             state["intent"] = intent
             state["raw_menu"] = list(MENU.values())
             
+            print(f"[Menu Agent] Parsed intent: {intent}")
+            
         except Exception as e:
             print(f"[Menu Agent] Intent parsing error: {e}")
+            print(f"[Menu Agent] Raw response: {response.content if 'response' in locals() else 'No response'}")
             # Fallback to show all
             state["intent"] = {
                 "intent_type": "show_all",
@@ -118,14 +132,27 @@ Examples:
         intent = state["intent"]
         filtered = state["raw_menu"]
         
-        # Filter by keywords
+        # Filter by keywords - improved fuzzy matching
         if intent.get("item_keywords"):
             keywords = [k.lower() for k in intent["item_keywords"]]
-            filtered = [
-                item for item in filtered
-                if any(kw in item["name"].lower() or kw in item["id"].lower() 
-                      for kw in keywords)
-            ]
+            filtered = []
+            
+            for item in state["raw_menu"]:
+                item_name_lower = item["name"].lower()
+                item_id_lower = item["id"].lower()
+                item_desc_lower = item["description"].lower()
+                
+                # Check if ALL keywords appear somewhere in the item
+                # This handles "cheese burger" matching "Cheeseburger"
+                all_keywords_match = all(
+                    kw in item_name_lower or 
+                    kw in item_id_lower or 
+                    kw in item_desc_lower 
+                    for kw in keywords
+                )
+                
+                if all_keywords_match:
+                    filtered.append(item)
         
         # Filter by dietary requirements
         if intent.get("dietary_requirements"):
@@ -144,13 +171,69 @@ Examples:
             ]
         
         state["filtered_items"] = filtered
+        print(f"[Menu Agent] Filtered {len(filtered)} items from {len(state['raw_menu'])} total")
+        print(f"[Menu Agent] Keywords used: {intent.get('item_keywords', [])}")
+        if filtered:
+            print(f"[Menu Agent] Matched items: {[item['name'] for item in filtered]}")
         return state
     
     def _generate_recommendations(self, state: MenuState) -> MenuState:
         """Node 3: Use Gemini to generate smart recommendations"""
         
         if not state["filtered_items"]:
-            state["recommendations"] = "No items found matching your criteria."
+            # Use LLM to suggest alternatives ONLY if there are close matches
+            all_items_text = "\n".join([
+                f"- {item['name']} (ID: {item['id']}): ${item['price']:.2f} - {item['description']}"
+                for item in state["raw_menu"]
+            ])
+            
+            prompt = f"""The user asked: "{state['query']}"
+
+We couldn't find exact matches. Here's our menu:
+
+{all_items_text}
+
+IMPORTANT: Only suggest items if they are SEMANTICALLY SIMILAR to what the user asked for.
+- If they asked for "burger", ONLY suggest burger items
+- If they asked for "pizza", ONLY suggest pizza items  
+- If they asked for "drink", ONLY suggest drinks
+
+If NO items are similar, respond: "I couldn't find [item name] on our menu. Would you like to see our full menu?"
+
+If you DO find similar items, explain which item matches and why."""
+
+            try:
+                response = self.llm.invoke([HumanMessage(content=prompt)])
+                
+                # Handle LangChain's new response format (list of dicts)
+                content = response.content
+                if isinstance(content, list):
+                    content = content[0]['text']
+                
+                state["recommendations"] = content
+                
+                # Only extract items if the LLM explicitly mentioned them
+                # Be very strict - only add if the item name appears in the response
+                mentioned_items = []
+                content_lower = content.lower()
+                
+                # Don't add items if the LLM said it couldn't find anything
+                if "couldn't find" not in content_lower and "not found" not in content_lower:
+                    for item in state["raw_menu"]:
+                        # Must be an exact name match in the response
+                        if item['name'].lower() in content_lower:
+                            mentioned_items.append(item)
+                            print(f"[Menu Agent] LLM suggested: {item['name']}")
+                
+                if mentioned_items:
+                    state["filtered_items"] = mentioned_items
+                else:
+                    print(f"[Menu Agent] LLM found no suitable alternatives")
+                
+            except Exception as e:
+                print(f"[Menu Agent] Recommendation error: {e}")
+                state["recommendations"] = f"I couldn't find items matching '{state['query']}'. Would you like to see our full menu?"
+            
             return state
         
         # Format items for LLM
@@ -172,7 +255,13 @@ Be conversational and helpful."""
         
         try:
             response = self.llm.invoke([HumanMessage(content=prompt)])
-            state["recommendations"] = response.content
+            
+            # Handle LangChain's new response format (list of dicts)
+            content = response.content
+            if isinstance(content, list):
+                content = content[0]['text']
+            
+            state["recommendations"] = content
         except Exception as e:
             print(f"[Menu Agent] Recommendation error: {e}")
             state["recommendations"] = "Here are the items I found for you!"
@@ -183,7 +272,16 @@ Be conversational and helpful."""
         """Node 4: Format final response"""
         
         if not state["filtered_items"]:
-            state["response"] = f"I couldn't find any items matching '{state['query']}'. Would you like to see our full menu?"
+            # Return structured format even when no items found
+            state["response"] = {
+                "type": "menu_results",
+                "query": state["query"],
+                "items_found": 0,
+                "items": [],
+                "categorized": {},
+                "recommendations": f"I couldn't find any items matching '{state['query']}'. Would you like to see our full menu?",
+                "intent": state["intent"]
+            }
             return state
         
         # Organize by category

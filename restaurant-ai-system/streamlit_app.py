@@ -1,10 +1,7 @@
 """
-AI-Powered Restaurant Ordering System - Streamlit UI
+Restaurant Ordering System - Streamlit UI
 
-Demonstrates conversational multi-turn A2A communication with:
-- Dynamic intent detection (Gemini)
-- Intelligent routing to specialist agents
-- Multiple AI frameworks (LangGraph, CrewAI, LangChain)
+AI-powered intelligent assistant for menu browsing, stock checking, and pricing.
 """
 
 import streamlit as st
@@ -14,8 +11,8 @@ from datetime import datetime
 
 # Page configuration
 st.set_page_config(
-    page_title="AI Restaurant A2A System",
-    page_icon="🤖",
+    page_title="Restaurant System",
+    page_icon="🍽️",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -102,124 +99,67 @@ if 'conversation_history' not in st.session_state:
 
 # Sidebar: System Status & Agent Discovery
 with st.sidebar:
-    st.markdown("### 🤖 AI-Powered A2A System")
+    st.markdown("### 🍽️ Restaurant System")
     
     if check_host_health():
-        st.success("✓ Host Agent: Online (LangChain Router)")
+        st.success("✓ System Online")
         
         discovery = discover_agents()
         if discovery:
-            st.markdown(f"**Discovered Agents:** {discovery['total']}")
-            
-            st.markdown("---")
-            st.markdown("### 📋 AI Agents")
-            
-            for agent_info in discovery.get('agents', []):
-                card = agent_info['card']
-                framework = card.get('framework', 'Unknown')
-                llm = card.get('llm', 'Unknown')
-                
-                # Framework badge color
-                badge_class = {
-                    'LangGraph': 'langgraph',
-                    'CrewAI': 'crewai',
-                    'LangChain': 'langchain'
-                }.get(framework, 'langchain')
-                
-                with st.expander(f"🔹 {card['name']}", expanded=False):
-                    st.markdown(f'<span class="agent-badge {badge_class}">{framework}</span>', 
-                              unsafe_allow_html=True)
-                    st.markdown(f"**LLM:** {llm}")
-                    st.markdown(f"**ID:** `{card['agentId']}`")
-                    st.markdown(f"**Port:** {agent_info['url'].split(':')[-1].rstrip('/')}")
-                    
-                    st.markdown("**AI Skills:**")
-                    for skill in card.get('skills', []):
-                        st.markdown(f"- {skill['name']}")
-                    
-                    if 'agents' in card:
-                        st.markdown(f"**Sub-Agents:** {', '.join(card['agents'])}")
-                    
-                    st.markdown(f"*{card['description']}*")
+            st.markdown(f"**Active Services:** {discovery['total']}")
     else:
-        st.error("✗ Host Agent: Offline")
+        st.error("✗ System Offline")
         st.code("""cd restaurant-ai-system
 source venv/bin/activate
 ./run_all.sh""")
     
     st.markdown("---")
-    st.markdown("### 🌟 Frameworks Used")
-    st.markdown('<span class="agent-badge langgraph">LangGraph</span> Menu Agent', 
-              unsafe_allow_html=True)
-    st.markdown('<span class="agent-badge crewai">CrewAI</span> Inventory Agent', 
-              unsafe_allow_html=True)
-    st.markdown('<span class="agent-badge langchain">LangChain</span> Pricing Agent', 
-              unsafe_allow_html=True)
-    
-    st.markdown("---")
-    st.markdown("### 💡 About This Demo")
+    st.markdown("### 💡 What Can I Help You With?")
     st.markdown("""
-    **Conversational Multi-Turn A2A:**
-    - Each question routes independently
-    - Gemini detects intent dynamically
-    - Different agents for different questions
-    - NOT sequential - truly dynamic!
+    - 📋 Browse our menu
+    - 📦 Check item availability  
+    - 💰 Calculate order prices
+    - ⏰ Check business hours
     """)
 
 
 # Main UI
-st.markdown('<div class="main-header">🤖 AI-Powered Restaurant System</div>', 
+st.markdown('<div class="main-header">🍽️ Restaurant Ordering System</div>', 
            unsafe_allow_html=True)
-st.markdown("**Multi-Framework A2A Communication with Dynamic Routing**")
-
-# Info box
-st.markdown("""
-<div style="background: linear-gradient(120deg, #FF6B6B15 0%, #4ECDC415 100%); 
-            border-left: 4px solid #4ECDC4; padding: 1rem; border-radius: 0.5rem; margin: 1rem 0;">
-    <b>🎯 How Dynamic A2A Works:</b><br><br>
-    <b>1. You ask ANY question</b> → Host Agent uses Gemini to detect intent<br>
-    <b>2. Host routes dynamically</b> → Calls ONLY the agents needed<br>
-    <b>3. Specialist agents respond</b> → Each using different AI frameworks<br>
-    <b>4. You get intelligent answers</b> → Powered by Google Gemini<br><br>
-    <b>This is NOT sequential</b> - each question independently routed! 🔥
-</div>
-""", unsafe_allow_html=True)
+st.markdown("**AI-Powered Intelligent Assistant**")
 
 # Example conversations
-st.markdown("### 💬 Try These 3 Example Conversations")
+st.markdown("### 💬 Quick Actions")
 
 col1, col2, col3 = st.columns(3)
 
 with col1:
-    st.markdown("**Conversation 1:**")
     if st.button("📋 Show Menu", use_container_width=True):
         st.session_state.query = "Show me the menu"
 
 with col2:
-    st.markdown("**Conversation 2:**")
     if st.button("📦 Check Stock", use_container_width=True):
         st.session_state.query = "Do you have pizza in stock?"
 
 with col3:
-    st.markdown("**Conversation 3:**")
     if st.button("💰 Calculate Price", use_container_width=True):
         st.session_state.query = "How much for 2 pizzas and 1 coke?"
 
 # Custom query input
-st.markdown("### 🗨️ Or Ask Your Own Question")
+st.markdown("### 🗨️ Ask a Question")
 query = st.text_area(
     "What would you like to know?",
     value=st.session_state.get('query', ''),
-    placeholder="Try: 'Show vegan options' or 'Do you have 10 burgers?' or 'How much for 3 items?'",
+    placeholder="e.g., 'Show vegan options', 'Do you have 10 burgers?', 'How much for 3 burgers and 2 cokes?'",
     height=100,
     key="query_input"
 )
 
-send_button = st.button("🚀 Send to AI System", type="primary", use_container_width=True)
+send_button = st.button("Send", type="primary", use_container_width=True)
 
 # Process message
 if send_button and query:
-    with st.spinner("🧠 AI analyzing query and routing to agents..."):
+    with st.spinner("Processing your request..."):
         result = send_message(query)
         
         # Add to conversation history
@@ -233,33 +173,12 @@ if send_button and query:
         
         if result.get("success"):
             intent = result.get("intent", "unknown")
-            routing = result.get("routing_decision", {})
-            
-            # Show routing decision
-            st.markdown("### 🧠 AI Routing Decision")
-            st.markdown(f"""
-<div class="routing-info">
-    <b>Detected Intent:</b> {intent}<br>
-    <b>Confidence:</b> {routing.get('confidence', 'N/A')}<br>
-    <b>Reasoning:</b> {routing.get('reasoning', 'N/A')}<br>
-    <b>Agents Called:</b> {', '.join(result.get('agents_called', []))}
-</div>
-""", unsafe_allow_html=True)
-            
-            # Show frameworks used
-            if result.get("frameworks_used"):
-                frameworks = result["frameworks_used"]
-                badges = " ".join([
-                    f'<span class="agent-badge {fw.lower()}">{fw}</span>'
-                    for fw in frameworks
-                ])
-                st.markdown(f"**Frameworks:** {badges}", unsafe_allow_html=True)
-            
-            st.markdown("---")
             
             # Display results based on intent
             if intent == "show_menu":
-                st.success("✅ Menu Retrieved (via LangGraph)")
+                st.success("✅ Menu Retrieved")
+                st.caption("🔧 Handled by: Menu Agent (LangGraph)")
+                
                 menu_result = result.get("result", {})
                 
                 if menu_result.get("type") == "menu_results":
@@ -268,11 +187,11 @@ if send_button and query:
                     
                     # Show AI recommendations first
                     if recommendations:
-                        st.markdown("#### 🌟 AI Recommendations")
+                        st.markdown("### 🌟 Recommendations")
                         st.info(recommendations)
                     
                     # Show menu items
-                    st.markdown(f"#### 📋 Menu Items ({len(items)} found)")
+                    st.markdown(f"### 📋 Menu ({len(items)} items)")
                     
                     categorized = menu_result.get("categorized", {})
                     for category, cat_items in categorized.items():
@@ -289,29 +208,63 @@ if send_button and query:
                                 st.markdown(f"### ${item['price']:.2f}")
             
             elif intent == "check_stock":
-                st.success("✅ Stock Check (via LangGraph + CrewAI)")
+                st.success("✅ Stock Check Complete")
                 
-                inventory_result = result.get("inventory_results", {})
-                items_checked = inventory_result.get("items", {})
-                
-                # Show AI analysis from CrewAI
-                ai_analysis = inventory_result.get("ai_analysis", "")
-                if ai_analysis:
-                    st.markdown("#### 🤖 AI Stock Analysis (CrewAI Collaboration)")
-                    st.info(ai_analysis)
-                
-                # Show stock details
-                st.markdown("#### 📦 Stock Details")
-                for item_id, stock_info in items_checked.items():
-                    if stock_info['available']:
-                        st.success(f"✓ {item_id.replace('_', ' ').title()}: {stock_info['stock']} available")
-                        if stock_info.get('is_low_stock'):
-                            st.warning(f"⚠️ {stock_info.get('warning', 'Low stock!')}")
+                # Show which framework handled this
+                st.caption("🔧 Handled by: Menu Agent (LangGraph) + Inventory Agent (CrewAI)")
+
+                # Check if no items were found
+                if result.get("no_items_found"):
+                    menu_result = result.get("menu_results", {})
+                    recommendations = menu_result.get("recommendations", "Item not found in our menu. Would you like to see our full menu?")
+                    st.info(recommendations)
+                else:
+                    # Check if we have menu results first
+                    menu_result = result.get("menu_results", {})
+                    if menu_result.get("items_found", 0) == 0:
+                        # No items found in menu
+                        recommendations = menu_result.get("recommendations", "Item not found in menu")
+                        st.info(recommendations)
                     else:
-                        st.error(f"✗ {item_id.replace('_', ' ').title()}: Only {stock_info['stock']} available (requested {stock_info['requested']})")
+                        # Items found, show inventory check
+                        inventory_result = result.get("inventory_results", {})
+                    
+                        # Ensure inventory_result is a dict
+                        if not isinstance(inventory_result, dict):
+                            st.error(f"❌ Unexpected inventory result format: {type(inventory_result)}")
+                        else:
+                            items_checked = inventory_result.get("items", {})
+
+                            # Show AI analysis
+                            ai_analysis = inventory_result.get("ai_analysis", "")
+                            if ai_analysis:
+                                st.markdown("### 📊 Analysis")
+                                st.info(ai_analysis)
+                            
+                            # Show stock details
+                            if items_checked:
+                                st.markdown("### 📦 Stock Status")
+                                for item_id, stock_info in items_checked.items():
+                                    if isinstance(stock_info, dict):
+                                        item_name = item_id.replace('_', ' ').title()
+                                        requested_qty = stock_info.get('requested', 0)
+                                        actual_stock = stock_info.get('stock', 0)
+                                        
+                                        if stock_info.get('available'):
+                                            if requested_qty > 0:
+                                                st.success(f"✓ **{item_name}**: {actual_stock} available (requested: {requested_qty})")
+                                            else:
+                                                st.success(f"✓ **{item_name}**: {actual_stock} available")
+                                            if stock_info.get('is_low_stock'):
+                                                st.warning(f"⚠️ {stock_info.get('warning', 'Low stock!')}")
+                                        else:
+                                            st.error(f"✗ **{item_name}**: Only {actual_stock} available (you requested: {requested_qty})")
+                            else:
+                                st.info("No stock information available")
             
             elif intent == "calculate_price":
-                st.success("✅ Price Calculated (via LangGraph + LangChain)")
+                st.success("✅ Price Calculated")
+                st.caption("🔧 Handled by: Menu Agent (LangGraph) + Pricing Agent (LangChain)")
                 
                 pricing_result = result.get("pricing_results", {})
                 
@@ -319,19 +272,18 @@ if send_button and query:
                     # Show AI explanation
                     explanation = pricing_result.get("explanation", "")
                     if explanation:
-                        st.markdown("#### 💬 AI Pricing Assistant Says:")
                         st.info(explanation)
                     
                     # Show breakdown
                     col1, col2 = st.columns(2)
                     
                     with col1:
-                        st.markdown("#### 📝 Order Items")
+                        st.markdown("### 📝 Order Items")
                         for item in pricing_result['breakdown']:
                             st.markdown(f"- **{item['name']}** x{item['quantity']} = ${item['total']:.2f}")
                     
                     with col2:
-                        st.markdown("#### 💰 Price Breakdown")
+                        st.markdown("### 💰 Price Breakdown")
                         st.markdown(f"- Subtotal: ${pricing_result['subtotal']:.2f}")
                         
                         if pricing_result.get('discounts_applied'):
@@ -352,20 +304,6 @@ if send_button and query:
                 else:
                     st.warning(f"⏰ {result.get('message')} Hours: {result.get('hours')}")
             
-            # Show A2A Communication Flow
-            st.markdown("---")
-            st.markdown("### 🔄 A2A Communication Flow")
-            
-            agents_called = result.get("agents_called", [])
-            st.markdown(f"""
-<div class="conversation-box">
-    <b>User Query:</b> "{query}"<br><br>
-    <b>Intent Detected:</b> {intent} (by Gemini LLM)<br><br>
-    <b>Agents Called:</b><br>
-    {chr(10).join([f"  {i+1}. {agent}" for i, agent in enumerate(agents_called)])}
-</div>
-""", unsafe_allow_html=True)
-            
         else:
             st.error(f"❌ Error: {result.get('error', 'Unknown error')}")
             
@@ -375,28 +313,12 @@ if send_button and query:
 elif send_button and not query:
     st.warning("Please enter a message")
 
-# Conversation History
-if st.session_state.conversation_history:
-    st.markdown("---")
-    st.markdown("### 📜 Conversation History")
-    
-    for idx, conv in enumerate(reversed(st.session_state.conversation_history[-5:]), 1):
-        with st.expander(f"{conv['timestamp']} - {conv['query'][:50]}...", expanded=(idx==1)):
-            st.markdown(f"**Query:** {conv['query']}")
-            st.markdown(f"**Intent:** {conv['result'].get('intent', 'unknown')}")
-            st.markdown(f"**Agents:** {', '.join(conv['result'].get('agents_called', []))}")
-            st.markdown(f"**Success:** {'✅' if conv['result'].get('success') else '❌'}")
-    
-    if st.button("🗑️ Clear History"):
-        st.session_state.conversation_history = []
-        st.rerun()
-
 # Footer
 st.markdown("---")
 st.markdown("""
 <div style="text-align: center; color: #666; padding: 1rem;">
-    <b>AI-Powered Restaurant A2A System</b><br>
-    LangGraph + CrewAI + LangChain | Powered by Google Gemini<br>
-    Demonstrating true dynamic multi-turn A2A communication
+    <b>AI-Powered Restaurant System</b><br>
+    Multi-Agent Architecture: LangGraph + CrewAI + LangChain<br>
+    <small>Demonstrating dynamic A2A communication</small>
 </div>
 """, unsafe_allow_html=True)

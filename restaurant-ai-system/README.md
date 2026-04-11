@@ -1,64 +1,47 @@
-# 🤖 AI-Powered Restaurant A2A System
+# 🍽️ Restaurant Ordering System
 
-A **production-grade multi-framework AI system** demonstrating true Agent-to-Agent (A2A) communication with **conversational multi-turn routing**. Each agent uses a different AI framework to showcase flexibility and real-world patterns.
+An AI-powered restaurant assistant demonstrating intelligent agent collaboration with conversational natural language processing.
 
 ---
 
-## 🎯 **What Makes This Special?**
+## 🎯 **Features**
 
-### **This is NOT Sequential!** ⭐
+- **Natural Language Understanding**: Ask questions in plain English
+- **Smart Menu Search**: Find items by name, category, or dietary preferences
+- **Real-time Stock Checking**: Verify availability before ordering
+- **Intelligent Pricing**: Get instant price calculations with discounts
+- **Multi-Agent Collaboration**: Different specialists handle different tasks
+
+### **Supported Queries**
 
 ```
-❌ OLD: Every request goes through ALL agents (sequential)
-✅ NEW: Each question routes ONLY to needed agents (dynamic)
-
-Conversation 1: "Show menu" → Menu Agent ONLY
-Conversation 2: "Check stock" → Menu + Inventory
-Conversation 3: "Calculate price" → Menu + Pricing
-
-Each conversation is independent! True dynamic routing! 🔥
+📋 "Show me the vegan menu"
+📦 "Do you have 10 pizzas in stock?"
+💰 "How much for 3 burgers and 2 cokes?"
+⏰ "Are you open right now?"
 ```
-
-### **Multi-Framework AI Architecture** ⭐⭐
-
-| Agent | Framework | AI Model | Purpose |
-|-------|-----------|----------|---------|
-| **Host Agent** | LangChain | Gemini | Intent detection & routing |
-| **Menu Agent** | LangGraph | Gemini | Stateful menu search workflow |
-| **Inventory Agent** | CrewAI | Gemini | Multi-agent stock collaboration |
-| **Pricing Agent** | LangChain | Gemini | Conversational pricing |
-
-**Each agent uses a DIFFERENT framework to show real-world flexibility!**
 
 ---
 
 ## 🏗️ **Architecture**
 
+The system uses a host-agent pattern where a central coordinator routes requests to specialist agents:
+
 ```
-                    ┌─────────────────────────────┐
-                    │      HOST AGENT             │
-                    │   (LangChain + Gemini)      │
-                    │                             │
-                    │  • Intent Detection         │
-                    │  • Dynamic Routing          │
-                    │  • Conversation Context     │
-                    └──────────────┬──────────────┘
-                                   │
-         ┌─────────────────────────┼─────────────────────────┐
-         │                         │                         │
-         ▼                         ▼                         ▼
-┌─────────────────┐     ┌──────────────────┐     ┌─────────────────┐
-│  MENU AGENT     │     │ INVENTORY AGENT  │     │ PRICING AGENT   │
-│  (LangGraph)    │     │   (CrewAI)       │     │  (LangChain)    │
-│                 │     │                  │     │                 │
-│ 4-Node Workflow │     │ 2 Collaborating  │     │  Conversational │
-│ • Parse Intent  │     │ AI Agents:       │     │  Price Expert   │
-│ • Filter Menu   │     │ • Stock Checker  │     │                 │
-│ • Recommend     │     │ • Suggester      │     │ Natural Language│
-│ • Format        │     │                  │     │ Explanations    │
-└─────────────────┘     └──────────────────┘     └─────────────────┘
-   Port 9001               Port 9002                Port 9003
+USER QUERY
+    ↓
+HOST AGENT (Intent Detection & Routing)
+    ↓
+    ├→ MENU AGENT (Search & Recommendations)
+    ├→ INVENTORY AGENT (Stock Verification)
+    └→ PRICING AGENT (Calculate Totals)
 ```
+
+**Technical Stack:**
+- **AI Models**: Google Gemini (Flash Lite)
+- **Frameworks**: LangChain, LangGraph, CrewAI
+- **Backend**: Flask microservices
+- **Frontend**: Streamlit
 
 ---
 
